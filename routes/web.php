@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Admin\SpecialtyController;
 
 // Halaman utama
 
@@ -51,6 +52,10 @@ Route::middleware('auth')->group(function () {
                 DashboardController::class,
                 'admin'
             ])->name('dashboard');
+
+            // CRUD spesialisasi dokter
+            Route::resource('specialties', SpecialtyController::class)
+                ->except(['show']);
         });
 
     // Khusus Pasien

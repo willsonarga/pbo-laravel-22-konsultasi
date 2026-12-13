@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -67,7 +68,8 @@
             border-radius: 8px;
         }
 
-        button, .button {
+        button,
+        .button {
             display: inline-block;
             background: #1479bd;
             color: white;
@@ -121,7 +123,8 @@
             border-collapse: collapse;
         }
 
-        th, td {
+        th,
+        td {
             padding: 12px;
             text-align: left;
             border-bottom: 1px solid #e5eaf0;
@@ -146,10 +149,10 @@
 
 <body>
 
-<header>
-    <h2>HealthConsult</h2>
+    <header>
+        <h2>HealthConsult</h2>
 
-    @auth
+        @auth
         <div>
             <span>{{ auth()->user()->name }}</span>
 
@@ -160,26 +163,33 @@
                 </button>
             </form>
         </div>
-    @endauth
-</header>
+        @endauth
+    </header>
 
-<main>
-    @if(session('success'))
+    <main>
+        @if(session('success'))
         <div class="message success">
             {{ session('success') }}
         </div>
-    @endif
+        @endif
 
-    @if($errors->any())
+        @if(session('error'))
+        <div class="message error">
+            {{ session('error') }}
+        </div>
+        @endif
+
+        @if($errors->any())
         <div class="message error">
             @foreach($errors->all() as $error)
-                <div>{{ $error }}</div>
+            <div>{{ $error }}</div>
             @endforeach
         </div>
-    @endif
+        @endif
 
-    @yield('content')
-</main>
+        @yield('content')
+    </main>
 
 </body>
+
 </html>

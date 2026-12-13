@@ -41,4 +41,13 @@
     <p>Fitur pengelolaan akan kita bangun pada tahap berikutnya.</p>
 </div>
 
+
+<div class="card">
+    <h2>Menu Pengelolaan</h2>
+
+    <a href="{{ route('admin.specialties.index') }}" class="button">
+        Kelola Spesialisasi Dokter
+    </a>
+</div>
+
 @endsection
