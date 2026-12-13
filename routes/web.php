@@ -4,10 +4,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Admin\DoctorController;
+use App\Http\Controllers\Admin\ScheduleController;
 use App\Http\Controllers\Admin\SpecialtyController;
+use App\Http\Controllers\Patient\AppointmentController as PatientAppointmentController;
 
 // Halaman utama
-
 Route::get('/', function (Request $request) {
     $user = $request->user();
 
@@ -53,8 +55,16 @@ Route::middleware('auth')->group(function () {
                 'admin'
             ])->name('dashboard');
 
-            // CRUD spesialisasi dokter
+            // CRUD spesialisasi
             Route::resource('specialties', SpecialtyController::class)
+                ->except(['show']);
+
+            // CRUD dokter
+            Route::resource('doctors', DoctorController::class)
+                ->except(['show']);
+
+            // CRUD jadwal praktik
+            Route::resource('schedules', ScheduleController::class)
                 ->except(['show']);
         });
 
@@ -64,9 +74,34 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:patient')
         ->group(function () {
 
+            // Dashboard Pasien
             Route::get('/dashboard', [
                 DashboardController::class,
                 'patient'
             ])->name('dashboard');
+
+            // Daftar jadwal yang tersedia
+            Route::get('/schedules', [
+                PatientAppointmentController::class,
+                'schedules'
+            ])->name('schedules.index');
+
+            // Formulir booking
+            Route::get('/schedules/{schedule}/book', [
+                PatientAppointmentController::class,
+                'create'
+            ])->name('schedules.book');
+
+            // Memproses booking
+            Route::post('/schedules/{schedule}/book', [
+                PatientAppointmentController::class,
+                'store'
+            ])->name('schedules.store');
+
+            // Riwayat booking
+            Route::get('/appointments', [
+                PatientAppointmentController::class,
+                'history'
+            ])->name('appointments.index');
         });
 });

@@ -48,6 +48,14 @@
     <a href="{{ route('admin.specialties.index') }}" class="button">
         Kelola Spesialisasi Dokter
     </a>
+
+    <a href="{{ route('admin.doctors.index') }}" class="button">
+        Kelola Dokter
+    </a>
+
+    <a href="{{ route('admin.schedules.index') }}" class="button">
+        Kelola Jadwal Praktik
+    </a>
 </div>
 
 @endsection
