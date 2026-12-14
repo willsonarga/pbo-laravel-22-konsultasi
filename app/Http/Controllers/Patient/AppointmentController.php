@@ -10,6 +10,7 @@ use App\Models\Appointment;
 use App\Models\Schedule;
 use App\Services\BookingService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use InvalidArgumentException;
@@ -39,14 +40,12 @@ class AppointmentController extends Controller
                 'doctor.specialty',
             ])
             ->where('is_available', true)
-
             ->whereHas('doctor', function ($query) {
                 $query->where('is_active', true)
                     ->whereHas('specialty', function ($specialty) {
                         $specialty->where('is_active', true);
                     });
             })
-
             ->where(function ($query) use ($now) {
                 $query->whereDate(
                     'schedule_date',
@@ -63,26 +62,28 @@ class AppointmentController extends Controller
                     );
                 });
             })
-
             ->whereDoesntHave('appointments', function ($query) {
                 $query->whereIn('status', [
                     'pending',
                     'confirmed',
                 ]);
             })
-
             ->orderBy('schedule_date')
             ->orderBy('start_time')
             ->paginate(10);
 
-        return view('patient.schedules.index', compact('schedules'));
+        return view(
+            'patient.schedules.index',
+            compact('schedules')
+        );
     }
 
     // Formulir booking
     public function create(Schedule $schedule): View|RedirectResponse
     {
         if (!$this->scheduleService->checkAvailability($schedule->id)) {
-            return redirect()->route('patient.schedules.index')
+            return redirect()
+                ->route('patient.schedules.index')
                 ->with('error', 'Jadwal dokter sudah tidak tersedia.');
         }
 
@@ -91,7 +92,10 @@ class AppointmentController extends Controller
             'doctor.specialty',
         ]);
 
-        return view('patient.schedules.book', compact('schedule'));
+        return view(
+            'patient.schedules.book',
+            compact('schedule')
+        );
     }
 
     // Memproses booking
@@ -101,10 +105,14 @@ class AppointmentController extends Controller
     ): RedirectResponse {
 
         $validated = $request->validate([
-            'complaint' => ['nullable', 'string', 'max:2000'],
+            'complaint' => [
+                'nullable',
+                'string',
+                'max:2000',
+            ],
         ]);
 
-        // Mengambil profil pasien dari akun yang sedang login
+        // Mengambil profil pasien dari akun yang login
         $patient = $request->user()->patient;
 
         if (!$patient) {
@@ -112,18 +120,15 @@ class AppointmentController extends Controller
         }
 
         try {
-            // Membuat objek data booking
             $appointmentData = new AppointmentData(
                 (int) $patient->id,
                 (int) $schedule->id,
                 $validated['complaint'] ?? null
             );
 
-            // Menjalankan Service Layer
             $appointment = $this->bookingService->book(
                 $appointmentData
             );
-
         } catch (
             ScheduleAlreadyBookedException |
             InvalidArgumentException $exception
@@ -133,15 +138,16 @@ class AppointmentController extends Controller
                 ->with('error', $exception->getMessage());
         }
 
-        return redirect()->route('patient.appointments.index')
+        return redirect()
+            ->route('patient.appointments.index')
             ->with(
                 'success',
                 'Reservasi berhasil dibuat. Kode booking: '
-                . $appointment->booking_code
+                    . $appointment->booking_code
             );
     }
 
-    // Menampilkan riwayat booking milik pasien
+    // Menampilkan riwayat booking pasien
     public function history(Request $request): View
     {
         $patient = $request->user()->patient;
@@ -159,8 +165,116 @@ class AppointmentController extends Controller
             ->latest('booked_at')
             ->paginate(10);
 
-        return view('patient.appointments.index', compact(
-            'appointments'
-        ));
+        return view(
+            'patient.appointments.index',
+            compact('appointments')
+        );
+    }
+
+    // Membatalkan reservasi milik pasien
+    public function cancel(
+        Request $request,
+        Appointment $appointment
+    ): RedirectResponse {
+
+        $validated = $request->validate([
+            'cancellation_reason' => [
+                'nullable',
+                'string',
+                'max:500',
+            ],
+        ]);
+
+        $patient = $request->user()->patient;
+
+        if (!$patient) {
+            abort(403, 'Profil pasien tidak ditemukan.');
+        }
+
+        // Memastikan reservasi dimiliki pasien yang login
+        $ownedAppointment = $patient->appointments()
+            ->whereKey($appointment->id)
+            ->firstOrFail();
+
+        $message = DB::transaction(function () use (
+            $ownedAppointment,
+            $validated
+        ) {
+
+            // Mengunci jadwal terlebih dahulu
+            $schedule = Schedule::query()
+                ->whereKey($ownedAppointment->schedule_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Mengunci reservasi
+            $lockedAppointment = Appointment::query()
+                ->whereKey($ownedAppointment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Memastikan status masih bisa dibatalkan
+            if (!in_array(
+                $lockedAppointment->status,
+                ['pending', 'confirmed'],
+                true
+            )) {
+                return 'Reservasi ini tidak dapat dibatalkan.';
+            }
+
+            // Mengubah status reservasi
+            $lockedAppointment->update([
+                'status' => 'cancelled',
+                'cancelled_at' => now(),
+                'cancellation_reason' =>
+                $validated['cancellation_reason'] ?? null,
+            ]);
+
+            // Memeriksa reservasi aktif lainnya
+            $hasOtherActive = Appointment::query()
+                ->where('schedule_id', $schedule->id)
+                ->whereIn('status', [
+                    'pending',
+                    'confirmed',
+                ])
+                ->exists();
+
+            // Memeriksa apakah jadwal masih bisa dibuka
+            $scheduleStillValid =
+                $schedule->schedule_date->toDateString()
+                > now()->toDateString()
+                ||
+                (
+                    $schedule->schedule_date->toDateString()
+                    === now()->toDateString()
+                    && $schedule->start_time > now()->format('H:i:s')
+                );
+
+            $doctorStillActive = $schedule->doctor()
+                ->where('is_active', true)
+                ->whereHas('specialty', function ($query) {
+                    $query->where('is_active', true);
+                })
+                ->exists();
+
+            $schedule->update([
+                'is_available' => (
+                    !$hasOtherActive
+                    && $scheduleStillValid
+                    && $doctorStillActive
+                ),
+            ]);
+
+            return 'Reservasi berhasil dibatalkan.';
+        });
+
+        return redirect()
+            ->route('patient.appointments.index')
+            ->with(
+                $message === 'Reservasi berhasil dibatalkan.'
+                    ? 'success'
+                    : 'error',
+                $message
+            );
     }
 }

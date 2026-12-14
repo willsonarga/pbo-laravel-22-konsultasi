@@ -91,6 +91,26 @@ class AuthController extends Controller
             );
         }
 
+
+        if ($user->role === 'doctor') {
+
+            // Dokter harus memiliki profil dan status aktif
+            if (!$user->doctor || !$user->doctor->is_active) {
+                Auth::logout();
+
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->route('login')->withErrors([
+                    'email' => 'Akun dokter tidak aktif atau profil tidak ditemukan.',
+                ]);
+            }
+
+            return redirect()->intended(
+                route('doctor.dashboard')
+            );
+        }
+
         Auth::logout();
 
         $request->session()->invalidate();

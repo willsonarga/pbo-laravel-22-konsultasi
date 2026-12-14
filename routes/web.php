@@ -7,6 +7,8 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Admin\DoctorController;
 use App\Http\Controllers\Admin\ScheduleController;
 use App\Http\Controllers\Admin\SpecialtyController;
+use App\Http\Controllers\Doctor\DoctorPortalController;
+use App\Http\Controllers\Admin\AppointmentManagementController;
 use App\Http\Controllers\Patient\AppointmentController as PatientAppointmentController;
 
 // Halaman utama
@@ -19,6 +21,7 @@ Route::get('/', function (Request $request) {
 
     return match ($user->role) {
         'admin' => redirect()->route('admin.dashboard'),
+        'doctor' => redirect()->route('doctor.dashboard'),
         'patient' => redirect()->route('patient.dashboard'),
         default => abort(403),
     };
@@ -66,6 +69,44 @@ Route::middleware('auth')->group(function () {
             // CRUD jadwal praktik
             Route::resource('schedules', ScheduleController::class)
                 ->except(['show']);
+
+            // Pengelolaan reservasi
+            Route::get('/appointments', [
+                AppointmentManagementController::class,
+                'index'
+            ])->name('appointments.index');
+
+            Route::patch('/appointments/{appointment}/status', [
+                AppointmentManagementController::class,
+                'updateStatus'
+            ])->name('appointments.status');
+        });
+
+    // Khusus Dokter
+    Route::prefix('doctor')
+        ->name('doctor.')
+        ->middleware('role:doctor')
+        ->group(function () {
+
+            Route::get('/dashboard', [
+                DoctorPortalController::class,
+                'dashboard'
+            ])->name('dashboard');
+
+            Route::get('/appointments', [
+                DoctorPortalController::class,
+                'appointments'
+            ])->name('appointments.index');
+
+            Route::get('/appointments/{appointment}', [
+                DoctorPortalController::class,
+                'show'
+            ])->name('appointments.show');
+
+            Route::post('/appointments/{appointment}/complete', [
+                DoctorPortalController::class,
+                'complete'
+            ])->name('appointments.complete');
         });
 
     // Khusus Pasien
@@ -103,5 +144,10 @@ Route::middleware('auth')->group(function () {
                 PatientAppointmentController::class,
                 'history'
             ])->name('appointments.index');
+
+            Route::patch('/appointments/{appointment}/cancel', [
+                PatientAppointmentController::class,
+                'cancel'
+            ])->name('appointments.cancel');
         });
 });
