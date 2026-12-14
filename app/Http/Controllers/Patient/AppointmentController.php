@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Patient;
 
+use App\Models\Specialty;
+use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Domain\AppointmentData;
 use App\Exceptions\ScheduleAlreadyBookedException;
@@ -29,23 +31,48 @@ class AppointmentController extends Controller
         $this->bookingService = $bookingService;
     }
 
-    // Menampilkan jadwal dokter yang tersedia
-    public function schedules(): View
+
+    // Menampilkan dan memfilter jadwal dokter
+    public function schedules(Request $request): View
     {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+
+            'specialty_id' => [
+                'nullable',
+                'integer',
+                'exists:specialties,id',
+            ],
+
+            'date' => [
+                'nullable',
+                'date',
+                'after_or_equal:today',
+            ],
+
+            'consultation_type' => [
+                'nullable',
+                Rule::in(['online', 'clinic']),
+            ],
+        ]);
+
         $now = now();
 
-        $schedules = Schedule::query()
+        $query = Schedule::query()
             ->with([
                 'doctor.user',
                 'doctor.specialty',
             ])
             ->where('is_available', true)
-            ->whereHas('doctor', function ($query) {
-                $query->where('is_active', true)
+
+            ->whereHas('doctor', function ($doctor) {
+                $doctor->where('is_active', true)
                     ->whereHas('specialty', function ($specialty) {
                         $specialty->where('is_active', true);
                     });
             })
+
+            // Menghindari jadwal yang sudah berlalu
             ->where(function ($query) use ($now) {
                 $query->whereDate(
                     'schedule_date',
@@ -62,20 +89,64 @@ class AppointmentController extends Controller
                     );
                 });
             })
+
+            // Menghindari reservasi aktif
             ->whereDoesntHave('appointments', function ($query) {
                 $query->whereIn('status', [
                     'pending',
                     'confirmed',
                 ]);
-            })
+            });
+
+        // Pencarian nama dokter
+        if (!empty($validated['search'])) {
+            $search = $validated['search'];
+
+            $query->whereHas('doctor.user', function ($user) use ($search) {
+                $user->where('name', 'like', "%{$search}%");
+            });
+        }
+
+        // Filter spesialisasi
+        if (!empty($validated['specialty_id'])) {
+            $query->whereHas('doctor', function ($doctor) use ($validated) {
+                $doctor->where(
+                    'specialty_id',
+                    $validated['specialty_id']
+                );
+            });
+        }
+
+        // Filter tanggal praktik
+        if (!empty($validated['date'])) {
+            $query->whereDate(
+                'schedule_date',
+                $validated['date']
+            );
+        }
+
+        // Filter jenis konsultasi
+        if (!empty($validated['consultation_type'])) {
+            $query->where(
+                'consultation_type',
+                $validated['consultation_type']
+            );
+        }
+
+        $schedules = $query
             ->orderBy('schedule_date')
             ->orderBy('start_time')
-            ->paginate(10);
+            ->paginate(10)
+            ->withQueryString();
 
-        return view(
-            'patient.schedules.index',
-            compact('schedules')
-        );
+        $specialties = Specialty::where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        return view('patient.schedules.index', compact(
+            'schedules',
+            'specialties'
+        ));
     }
 
     // Formulir booking

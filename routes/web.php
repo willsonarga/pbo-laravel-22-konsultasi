@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\DoctorController;
 use App\Http\Controllers\Admin\ScheduleController;
 use App\Http\Controllers\Admin\SpecialtyController;
@@ -57,6 +58,12 @@ Route::middleware('auth')->group(function () {
                 DashboardController::class,
                 'admin'
             ])->name('dashboard');
+
+            // Laporan reservasi
+            Route::get('/reports', [
+                ReportController::class,
+                'index'
+            ])->name('reports.index');
 
             // CRUD spesialisasi
             Route::resource('specialties', SpecialtyController::class)
