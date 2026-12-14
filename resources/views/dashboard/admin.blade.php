@@ -56,6 +56,10 @@
     <a href="{{ route('admin.schedules.index') }}" class="button">
         Kelola Jadwal Praktik
     </a>
+
+    <a href="{{ route('admin.appointments.index') }}" class="button">
+        Kelola Reservasi
+    </a>
 </div>
 
 @endsection
