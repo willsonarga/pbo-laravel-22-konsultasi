@@ -6,11 +6,12 @@ use InvalidArgumentException;
 
 abstract class Consultation
 {
-    // Encapsulation: property dilindungi menggunakan private
+    // Private: hanya dapat diakses dari kelas ini.
     private string $patientName;
-    private string $doctorName;
 
-    // Constructor
+    // Protected: dapat diakses dari kelas turunan.
+    protected string $doctorName;
+
     public function __construct(
         string $patientName,
         string $doctorName
@@ -28,23 +29,52 @@ abstract class Consultation
         $this->doctorName = $doctorName;
     }
 
-    // Getter
+    // Getter untuk property private.
     public function getPatientName(): string
     {
         return $this->patientName;
     }
 
+    // Setter dengan validasi.
+    public function setPatientName(string $patientName): void
+    {
+        $patientName = trim($patientName);
+
+        if ($patientName === '') {
+            throw new InvalidArgumentException(
+                'Nama pasien tidak boleh kosong.'
+            );
+        }
+
+        $this->patientName = $patientName;
+    }
+
+    // Getter untuk property protected.
     public function getDoctorName(): string
     {
         return $this->doctorName;
     }
 
-    // Kontrak yang harus diterapkan child class
+    // Setter dengan validasi.
+    public function setDoctorName(string $doctorName): void
+    {
+        $doctorName = trim($doctorName);
+
+        if ($doctorName === '') {
+            throw new InvalidArgumentException(
+                'Nama dokter tidak boleh kosong.'
+            );
+        }
+
+        $this->doctorName = $doctorName;
+    }
+
+    // Kontrak untuk kelas turunan.
     abstract public function getType(): string;
 
     abstract public function getDescription(): string;
 
-    // Method biasa
+    // Method umum.
     public function getSummary(): string
     {
         return 'Pasien ' . $this->patientName
