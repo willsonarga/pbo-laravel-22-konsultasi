@@ -4,11 +4,21 @@
 
 @section('content')
 
-<div class="card">
-    <h1>Edit Jadwal Praktik</h1>
-    <p>Perbarui informasi jadwal praktik dokter.</p>
+<div style="margin-bottom:22px;">
+    <h1 style="margin:0 0 5px;">Edit Jadwal Praktik</h1>
+    <p>Perbarui informasi jadwal konsultasi dokter.</p>
+</div>
+
+<div class="card" style="max-width:850px;">
+
+    <h2>Perubahan Jadwal</h2>
+
+    <p>
+        Periksa kembali tanggal dan waktu sebelum menyimpan.
+    </p>
 
     @include('admin.schedules._form')
+
 </div>
 
 @endsection
