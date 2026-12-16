@@ -267,9 +267,7 @@ Hasil pengujian terakhir selama pengembangan:
 
 ## 8. Video Demonstrasi YouTube
 
-**Status:** Tautan video ditambahkan setelah video demonstrasi selesai diunggah ke YouTube.
-
-**Tautan:** Belum tersedia.
+**Tautan:** [https://youtu.be/](https://youtu.be/fsIj2N4vwxA)
 
 Video mengikuti ketentuan tugas:
 - Durasi 15–20 menit.
